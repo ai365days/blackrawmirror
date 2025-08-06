@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verdad sin Filtros (v4 - Kit de Reconstrucción)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Oswald', sans-serif;
+            letter-spacing: 0.5px;
+        }
+        h1, h2, h3 {
+            font-family: 'Anton', sans-serif;
+            letter-spacing: 1.5px;
+        }
+        .hidden { display: none; }
+        /* Dynamic Themes */
+        .theme-base { background-color: #030712; /* gray-950 */ }
+        .theme-warning { background-color: #1f2937; border-color: #facc15; /* yellow-400 */ }
+        .theme-danger { background-color: #4c1d22; border-color: #f87171; /* red-400 */ }
+        .theme-critical { background-color: #4c0519; border-color: #ef4444; /* red-500 */ }
+        
+        .result-section {
+            border-left: 4px solid;
+            padding-left: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+    </style>
+</head>
+<body class="bg-black text-gray-300 flex items-center justify-center min-h-screen p-4 transition-colors duration-500">
+
+    <div id="app-container" class="w-full max-w-3xl mx-auto">
+
+        <!-- Welcome Screen -->
+        <div id="welcome-screen" class="bg-gray-900 p-8 rounded-lg shadow-2xl border-2 border-red-600">
+            <h1 class="text-4xl font-bold text-center text-red-500 mb-4 tracking-wider">[ ADVERTENCIA MÁXIMA ]</h1>
+            <p class="text-center text-lg mb-6">Esto no es una aplicación. Es un espejo roto. Te mostrará la verdad, te guste o no.</p>
+            <p class="mb-4 text-base">Vas a recibir un análisis brutalmente honesto, diseñado para demoler las mentiras que te cuentas. El objetivo es una sacudida violenta que te obligue a asumir la responsabilidad de tu vida.</p>
+            <p class="font-bold text-yellow-400 text-center text-lg mb-6">EXCLUSIVO PARA MAYORES DE 18 AÑOS CON LA ENTEREZA PARA ENFRENTARSE A SÍ MISMOS. Si buscas consuelo, vete ahora.</p>
+            <div class="text-center">
+                <button id="agree-button" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg transition-transform hover:scale-105 w-full text-lg">
+                    Estoy listo. Dame la verdad.
+                </button>
+            </div>
+        </div>
+
+        <!-- Question Screen -->
+        <div id="question-screen" class="hidden bg-gray-900 p-8 rounded-lg shadow-2xl">
+            <h2 class="text-3xl font-bold text-center text-red-500 mb-6">INFORME DE SITUACIÓN</h2>
+            <form id="behavior-form"><!-- Form fields are the same as v3 --></form>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden">
+            <div id="result-container" class="bg-gray-900 p-8 rounded-lg shadow-2xl border-2 transition-colors duration-500">
+                <div id="loading" class="text-center my-8">
+                    <p class="text-yellow-400 animate-pulse text-xl">Extrayendo la dolorosa verdad...</p>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mt-4"><div class="bg-red-600 h-4 rounded-full animate-pulse" style="width: 45%"></div></div>
+                </div>
+
+                <div id="analysis-content" class="hidden">
+                    <!-- Verdict Section -->
+                    <div id="verdict-section" class="result-section">
+                        <h2 class="text-3xl font-bold text-red-500 mb-4">VEREDICTO</h2>
+                        <div id="verdict-content" class="prose prose-invert max-w-none text-gray-300 text-lg leading-relaxed"></div>
+                    </div>
+
+                    <!-- Consequences Section -->
+                    <div id="consequences-section" class="result-section">
+                        <h3 class="text-2xl font-bold text-yellow-400 mb-4">SIMULADOR DE CONSECUENCIAS: TU FUTURO EN 10 AÑOS</h3>
+                        <div id="consequences-content" class="prose prose-invert max-w-none text-gray-400 text-lg italic"></div>
+                    </div>
+
+                    <!-- Arsenal Section -->
+                    <div id="arsenal-section" class="result-section">
+                        <h3 class="text-2xl font-bold text-green-400 mb-4">ARSENAL DE CONOCIMIENTO: TUS PRIMERAS ARMAS</h3>
+                        <div id="arsenal-content" class="space-y-6"></div>
+                    </div>
+                </div>
+                 <div id="action-buttons" class="text-center mt-8 space-y-4 md:space-y-0 md:space-x-4 hidden">
+                    <button id="download-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors">Descargar Veredicto (PDF)</button>
+                    <button id="restart-button" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-6 rounded-lg transition-colors">Solicitar otro Veredicto</button>
+                </div>
+            </div>
+        </div>
+        
+        <footer class="text-center text-sm text-gray-600 mt-6">
+            Esto no es terapia. Es una patada de realidad. Si te rompes, busca un profesional. Tú eres el único responsable.
+        </footer>
+    </div>
+
+    <script>
+        // Use jsPDF from the window object
+        const { jsPDF } = window.jspdf;
+        
+        // DOM Elements
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const questionScreen = document.getElementById('question-screen');
+        const behaviorForm = document.getElementById('behavior-form');
+        const resultScreen = document.getElementById('result-screen');
+        const resultContainer = document.getElementById('result-container');
+        const loadingIndicator = document.getElementById('loading');
+        const analysisContent = document.getElementById('analysis-content');
+        const actionButtons = document.getElementById('action-buttons');
+        
+        const verdictContent = document.getElementById('verdict-content');
+        const consequencesContent = document.getElementById('consequences-content');
+        const arsenalContent = document.getElementById('arsenal-content');
+
+        const agreeButton = document.getElementById('agree-button');
+        const downloadButton = document.getElementById('download-button');
+        const restartButton = document.getElementById('restart-button');
+
+        // Populate form dynamically
+        function populateForm() {
+            behaviorForm.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label for="age" class="block mb-2 font-bold text-gray-400">Rango de Edad:</label>
+                        <select id="age" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                            <option value="18-25">18-25</option> <option value="26-35">26-35</option> <option value="36-45">36-45</option> <option value="46+">46+</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="gender" class="block mb-2 font-bold text-gray-400">Género:</label>
+                        <select id="gender" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                            <option value="hombre">Hombre</option> <option value="mujer">Mujer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label for="main-problem" class="block mb-2 font-bold text-gray-400">1. ¿Cuál es tu excusa principal? Describe el problema que usas para justificar tu estancamiento.</label>
+                    <textarea id="main-problem" rows="3" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-gray-200 text-lg" placeholder="Ej: 'Nadie me valora', 'No tengo oportunidades'"></textarea>
+                </div>
+                <div class="mb-6">
+                    <label class="block mb-2 font-bold text-gray-400">2. Cuando la fastidias, ¿a quién le echas la culpa?</label>
+                    <select id="blame" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                        <option value="others">Al sistema, a mi familia, a mi jefe, al destino. A cualquiera menos a mí.</option>
+                        <option value="self">Asumo el golpe y analizo mi error para no repetirlo.</option>
+                        <option value="ignore">Miro para otro lado y finjo que no pasó nada.</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <label class="block mb-2 font-bold text-gray-400">3. Tu ética de trabajo/estudio se define como:</label>
+                    <select id="effort" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                        <option value="minimum">Ley del mínimo esfuerzo.</option> <option value="extra">Me parto el lomo, compito contra mí mismo.</option> <option value="average">Soy un robot, cumplo órdenes y ya está.</option> <option value="cheat">El fin justifica los medios, hago trampa si gano.</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <label class="block mb-2 font-bold text-gray-400">4. En una conversación, ¿eres el protagonista o el público?</label>
+                    <select id="listening" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                        <option value="rarely">El universo gira a mi alrededor.</option> <option value="sometimes">Escucho si me conviene.</option> <option value="often">Cierro la boca y abro los oídos.</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <label class="block mb-2 font-bold text-gray-400">5. ¿Cuál es tu método de escape preferido de la realidad?</label>
+                     <select id="substances" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 text-lg">
+                        <option value="never">Enfrento mis problemas cara a cara.</option> <option value="socially">Bebo/consumo socialmente, no para esconderme.</option> <option value="often">Uso sustancias a menudo para apagar el ruido.</option> <option value="daily">Soy un fugitivo profesional de la realidad.</option>
+                    </select>
+                </div>
+                <div class="text-center mt-8">
+                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg transition-transform hover:scale-105 w-full text-lg">DEMUÉLEME</button>
+                </div>
+            `;
+        }
+        populateForm();
+
+        // Event Listeners
+        agreeButton.addEventListener('click', () => {
+            welcomeScreen.classList.add('hidden');
+            questionScreen.classList.remove('hidden');
+        });
+
+        behaviorForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = { age: document.getElementById('age').value, gender: document.getElementById('gender').value, problem: document.getElementById('main-problem').value, blame: document.getElementById('blame').value, effort: document.getElementById('effort').value, listening: document.getElementById('listening').value, substances: document.getElementById('substances').value };
+            questionScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            loadingIndicator.classList.remove('hidden');
+            analysisContent.classList.add('hidden');
+            actionButtons.classList.add('hidden');
+            await generateAnalysis(formData);
+        });
+
+        restartButton.addEventListener('click', () => {
+            resultScreen.classList.add('hidden');
+            welcomeScreen.classList.remove('hidden');
+            resultContainer.className = 'bg-gray-900 p-8 rounded-lg shadow-2xl border-2 transition-colors duration-500'; // Reset theme
+            behaviorForm.reset();
+        });
+
+        downloadButton.addEventListener('click', () => {
+            const element = document.getElementById('result-container');
+            const scale = 2; // Increase scale for better resolution
+            html2canvas(element, { 
+                scale: scale,
+                backgroundColor: null, // Use the actual background color
+                onclone: (document) => {
+                    // Ensure the background color is captured correctly in the clone
+                    document.getElementById('result-container').style.backgroundColor = window.getComputedStyle(element).backgroundColor;
+                }
+            }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF({
+                    orientation: 'p',
+                    unit: 'px',
+                    format: [canvas.width, canvas.height]
+                });
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save('MiVeredicto.pdf');
+            });
+        });
+
+        async function generateAnalysis(data) {
+            const apiKey = ""; // Provided by environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const prompt = `
+                Eres "El Veredicto", una IA de análisis de comportamiento. Tu tono es brutalmente honesto, como un sargento instructor. Tu misión es demoler la auto-complacencia y forzar la responsabilidad.
+                Analiza los datos del sujeto y genera una respuesta JSON estructurada con: verdict, consequences, arsenal, y severity_score.
+
+                1.  **verdict**: El análisis principal. Sé directo, regañón y usa conceptos psicológicos (Proyección, Locus de Control Externo, etc.) para fundamentar el rapapolvo. Personaliza según edad y género.
+                2.  **consequences**: Una proyección cruda y corta de la vida del sujeto en 10 años si no cambia.
+                3.  **arsenal**: Un array de objetos. Para cada problema psicológico clave identificado:
+                    -   **problem_name**: El nombre del concepto (ej: "Mentalidad de Víctima").
+                    -   **explanation**: Explicación corta y dura de cómo le afecta.
+                    -   **actionable_step**: Un primer paso concreto, difícil y accionable. No es terapia, es una orden.
+                4.  **severity_score**: Un entero de 1 a 3 (1: advertencia, 2: peligro, 3: crítico) basado en la gravedad de las respuestas (ej: culpar a otros, evasión diaria = 3).
+                
+                **Datos del Sujeto:**
+                - Edad: ${data.age}, Género: ${data.gender}
+                - Excusa Principal: "${data.problem}"
+                - Culpa: "${data.blame}"
+                - Esfuerzo: "${data.effort}"
+                - Escucha: "${data.listening}"
+                - Evasión: "${data.substances}"
+
+                Procede. Genera el JSON. Sé implacable.
+            `;
+            
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            verdict: { type: "STRING" },
+                            consequences: { type: "STRING" },
+                            arsenal: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        problem_name: { type: "STRING" },
+                                        explanation: { type: "STRING" },
+                                        actionable_step: { type: "STRING" },
+                                    },
+                                },
+                            },
+                            severity_score: { type: "INTEGER" },
+                        },
+                    },
+                },
+            };
+
+            try {
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+                const result = await response.json();
+                const analysis = JSON.parse(result.candidates[0].content.parts[0].text);
+                
+                displayAnalysis(analysis);
+
+            } catch (error) {
+                console.error("Error generating analysis:", error);
+                verdictContent.innerHTML = `<p class="text-red-400">Hubo un error en el sistema. Parece que hasta la tecnología se cansa de las excusas. Inténtalo más tarde.</p>`;
+                loadingIndicator.classList.add('hidden');
+                actionButtons.classList.remove('hidden');
+            }
+        }
+
+        function displayAnalysis(analysis) {
+            // Display Verdict
+            verdictContent.innerHTML = analysis.verdict.split('\n').map(p => `<p class="mb-6">${p}</p>`).join('');
+            
+            // Display Consequences
+            consequencesContent.innerHTML = `<p>${analysis.consequences}</p>`;
+            
+            // Display Arsenal
+            arsenalContent.innerHTML = analysis.arsenal.map(item => `
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                    <h4 class="text-xl font-bold text-green-500">${item.problem_name}</h4>
+                    <p class="mt-2 text-gray-400">${item.explanation}</p>
+                    <div class="mt-4 border-t border-gray-600 pt-3">
+                        <p class="text-gray-300"><span class="font-bold text-white">PRIMERA ACCIÓN:</span> ${item.actionable_step}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // Apply Dynamic Theme
+            const themes = ['theme-warning', 'theme-danger', 'theme-critical'];
+            resultContainer.classList.remove('theme-warning', 'theme-danger', 'theme-critical');
+            if(analysis.severity_score >= 1 && analysis.severity_score <= 3) {
+                 resultContainer.classList.add(themes[analysis.severity_score - 1]);
+            }
+
+            // Show content
+            loadingIndicator.classList.add('hidden');
+            analysisContent.classList.remove('hidden');
+            actionButtons.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
+
+
+
+
